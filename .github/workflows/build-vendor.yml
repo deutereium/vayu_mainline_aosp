@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ca-certificates curl flex g++-multilib gcc-multilib \
             git git-lfs gnupg gperf lib32ncurses-dev lib32readline-dev lib32z1-dev \
-            libelf-dev libncurses-dev libssl-dev libxml2 lz4 pngcrush rsync \
+            libelf-dev libncurses-dev libssl-dev lz4 pngcrush rsync \
             schedtool squashfs-tools xsltproc zip zlib1g-dev zstd python-is-python3
           git lfs install
           df -h /
