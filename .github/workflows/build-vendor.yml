@@ -71,7 +71,7 @@ jobs:
 
           PREFIXES = (
               "cts",
-              "device/generic", "device/google", "device/google_car",
+              "device/google", "device/google_car",
               "device/sample",
               "kernel/prebuilts",
               "prebuilts/android-emulator", "prebuilts/asuite",
@@ -80,12 +80,10 @@ jobs:
               "prebuilts/abi-dumps", "prebuilts/cmdline-tools",
               "prebuilts/ndk", "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
               "prebuilts/jdk/jdk8", "prebuilts/jdk/jdk25",
-              "prebuilts/misc",
               "packages/apps",
               "external/google-fonts", "external/robolectric",
               "external/arm-neon-tests",
               # bigger trees not needed for a vendorimage-only build
-              "packages/modules/Virtualization",
               "external/kotlinc", "frameworks/layoutlib",
               "development", "external/cronet",
               "prebuilts/vndk",
