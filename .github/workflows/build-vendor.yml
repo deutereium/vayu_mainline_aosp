@@ -41,10 +41,13 @@ jobs:
           sudo chmod 600 /swapfile2
           sudo mkswap /swapfile2
           sudo swapon /swapfile2
-          if sudo modprobe zram num_devices=1 2>/dev/null; then
-            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0 >/dev/null
-            sudo swapon -p 100 /dev/zram0 || true
+          # runner image already provides a small zram swap; only add ours if absent
+          if ! swapon --show | grep -q zram0; then
+            if sudo modprobe zram num_devices=1 2>/dev/null; then
+              echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
+              sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
+              sudo swapon -p 100 /dev/zram0 || true
+            fi
           fi
           swapon --show
           free -h
