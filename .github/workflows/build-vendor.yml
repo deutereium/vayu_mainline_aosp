@@ -137,12 +137,15 @@ jobs:
           rm -f device/xiaomi/vayu_mainline/lineage.dependencies
           mkdir -p device/mainline/qcom-common/soc
           cp -a "$GITHUB_WORKSPACE/soc/sm8150" device/mainline/qcom-common/soc/
-          # Trusty's dirgroup modules reference these dirs even though the
-          # projects themselves are pruned above
-          for d in device/generic/trusty packages/modules/Virtualization/libs prebuilts/misc; do
-            mkdir -p "$d"
-            echo "pruned placeholder" > "$d/README.pruned"
-          done
+          # trusty_aosp_dirgroups lists one dirgroup per project; drop the
+          # entries for the projects pruned above so Soong analysis passes
+          trusty_bp=trusty/vendor/google/aosp/scripts/Android.bp
+          if [ -f "$trusty_bp" ]; then
+            sed -i -e '/trusty_dirgroup_device_generic_trusty/d' \
+                   -e '/trusty_dirgroup_packages_modules_virtualization_libs/d' \
+                   -e '/trusty_dirgroup_prebuilts_misc/d' "$trusty_bp"
+            grep -c dirgroup "$trusty_bp"
+          fi
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
