@@ -80,7 +80,7 @@ jobs:
               "prebuilts/abi-dumps", "prebuilts/cmdline-tools",
               "prebuilts/sdk", "prebuilts/ndk", "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
               "prebuilts/jdk/jdk8", "prebuilts/jdk/jdk25",
-              "prebuilts/module_sdk", "prebuilts/misc",
+              "prebuilts/misc",
               "packages/apps",
               "external/google-fonts", "external/robolectric",
               "external/arm-neon-tests",
