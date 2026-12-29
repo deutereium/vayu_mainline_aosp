@@ -87,7 +87,7 @@ jobs:
               # bigger trees not needed for a vendorimage-only build
               "packages/modules/Virtualization",
               "external/kotlinc", "frameworks/layoutlib",
-              "development", "packages/services/Car", "external/cronet",
+              "development", "external/cronet",
               "prebuilts/vndk",
               # tools/ and test/ are kept: Soong needs tradefederation / csuite module types
           )
