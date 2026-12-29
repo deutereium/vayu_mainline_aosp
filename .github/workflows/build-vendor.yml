@@ -70,7 +70,7 @@ jobs:
           import xml.etree.ElementTree as ET
 
           PREFIXES = (
-              "cts", "test/", "tools/", "trusty/",
+              "cts", "trusty/",
               "device/generic", "device/google", "device/google_car",
               "device/sample",
               "kernel/prebuilts",
@@ -84,6 +84,7 @@ jobs:
               "packages/apps",
               "external/google-fonts", "external/robolectric",
               "external/arm-neon-tests",
+              # tools/ is kept: Soong needs tradefederation / csuite module types
           )
           names = []
           for ev, el in ET.iterparse(".repo/manifests/default.xml"):
