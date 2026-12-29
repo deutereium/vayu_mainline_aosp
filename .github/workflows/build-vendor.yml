@@ -140,7 +140,7 @@ jobs:
           cd "$ANDROID_ROOT"
           source build/envsetup.sh
           set -e
-          lunch lineage_vayu_mainline-userdebug
+          lunch lineage_vayu_mainline trunk_staging userdebug
           m -j"$(nproc)" vendorimage &
           build_pid=$!
           while kill -0 "$build_pid" 2>/dev/null; do
