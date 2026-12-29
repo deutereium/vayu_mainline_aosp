@@ -125,8 +125,8 @@ jobs:
           avail=$(df -Pm / | awk 'NR==2 {print int($4/1024)}')
           echo "free disk after sync: ${avail} GB"
           [ "$sync_rc" -eq 0 ]
-          # Leave room for out/: abort early with a clear message if not
-          [ "$avail" -ge 12 ] || { echo "::error::not enough disk after sync (${avail} GB)"; exit 1; }
+          # .repo is removed before the build, which frees ~24 GB more
+          [ "$avail" -ge 6 ] || { echo "::error::not enough disk after sync (${avail} GB)"; exit 1; }
 
       - name: Install vayu device tree and SM8150 SoC support
         run: |
