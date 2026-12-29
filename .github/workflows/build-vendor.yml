@@ -35,11 +35,10 @@ jobs:
           set -e
           # 16 GiB RAM is not enough for soong analysis of the whole tree;
           # add a 14 GB disk swapfile plus a small zram device.
-          sudo fallocate -l 14G /mnt/swapfile || sudo fallocate -l 14G /swapfile
-          swp=$(ls /mnt/swapfile /swapfile 2>/dev/null | head -1)
-          sudo chmod 600 "$swp"
-          sudo mkswap "$swp"
-          sudo swapon "$swp"
+          sudo fallocate -l 14G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
           if sudo modprobe zram num_devices=1 2>/dev/null; then
             echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
             sudo mkswap /dev/zram0 >/dev/null
