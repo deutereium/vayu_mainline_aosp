@@ -71,7 +71,7 @@ jobs:
 
           PREFIXES = (
               "cts",
-              "device/google", "device/google_car",
+              "device/generic", "device/google", "device/google_car",
               "device/sample",
               "kernel/prebuilts",
               "prebuilts/android-emulator", "prebuilts/asuite",
@@ -84,6 +84,7 @@ jobs:
               "external/google-fonts", "external/robolectric",
               "external/arm-neon-tests",
               # bigger trees not needed for a vendorimage-only build
+              "packages/modules/Virtualization", "prebuilts/misc",
               "external/kotlinc", "frameworks/layoutlib",
               "development", "external/cronet",
               "prebuilts/vndk",
@@ -136,6 +137,12 @@ jobs:
           rm -f device/xiaomi/vayu_mainline/lineage.dependencies
           mkdir -p device/mainline/qcom-common/soc
           cp -a "$GITHUB_WORKSPACE/soc/sm8150" device/mainline/qcom-common/soc/
+          # Trusty's dirgroup modules reference these dirs even though the
+          # projects themselves are pruned above
+          for d in device/generic/trusty packages/modules/Virtualization/libs prebuilts/misc; do
+            mkdir -p "$d"
+            echo "pruned placeholder" > "$d/README.pruned"
+          done
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
