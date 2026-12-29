@@ -62,23 +62,36 @@ jobs:
                    mainline-device-qcom.xml mainline-radio.xml mainline-dep-lineageos.xml; do
             curl -fsSL "$base/$f" -o ".repo/local_manifests/$f"
           done
-          # Prune large trees that are not needed to build a vendor image
+          # Prune large trees that are not needed to build a vendor image.
+          # Depth=1 alone is not enough on the standard GitHub runner
+          # (~116 GB free after cleanup, sources alone are ~100 GB and
+          # out/ needs tens of GB more).
           python3 - <<'PY' > .repo/local_manifests/00-prune.xml
-          import re, xml.etree.ElementTree as ET
-          drop = (
-              "cts", "test/", "tools/", "trusty/", "sdk", "development",
-              "developers", "pdk", "platform_testing", "kernel/prebuilts",
+          import xml.etree.ElementTree as ET
+
+          PREFIXES = (
+              "cts", "test/", "tools/", "trusty/",
               "device/generic", "device/google", "device/google_car",
-              "device/sample", "prebuilts/android-emulator", "prebuilts/asuite",
+              "device/sample",
+              "kernel/prebuilts",
+              "prebuilts/android-emulator", "prebuilts/asuite",
               "prebuilts/clang/host/darwin-x86", "prebuilts/go/darwin-x86",
               "prebuilts/rust-toolchain/darwin", "prebuilts/qemu-kernel",
+              "prebuilts/abi-dumps", "prebuilts/cmdline-tools",
+              "prebuilts/sdk", "prebuilts/ndk", "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
+              "prebuilts/jdk/jdk8", "prebuilts/jdk/jdk25",
+              "prebuilts/module_sdk", "prebuilts/misc",
+              "packages/apps",
+              "external/google-fonts", "external/robolectric",
+              "external/arm-neon-tests",
           )
           names = []
           for ev, el in ET.iterparse(".repo/manifests/default.xml"):
-              if el.tag == "project":
-                  p = el.get("path", "")
-                  if any(p == d or p.startswith(d.rstrip("/") + "/") or p.startswith("prebuilts/clang/host/darwin") for d in drop):
-                      names.append(el.get("name"))
+              if el.tag != "project":
+                  continue
+              p = el.get("path", "")
+              if any(p == d or p.startswith(d.rstrip("/") + "/") for d in PREFIXES):
+                  names.append(el.get("name"))
           print('<?xml version="1.0" encoding="UTF-8"?>')
           print("<manifest>")
           for n in names:
@@ -87,15 +100,22 @@ jobs:
           PY
           wc -l .repo/local_manifests/00-prune.xml
           ls -l .repo/local_manifests
+          # Also prune git history after sync is not possible here, so keep
+          # the sync shallow and let repo drop the object stores later.
 
       - name: Sync sources
         run: |
           set -e
           export PATH="$HOME/bin:$PATH"
           cd "$ANDROID_ROOT"
-          repo sync -c --force-sync --no-clone-bundle --no-tags -j"$(nproc)"
+          set +e
+          repo sync -c --force-sync --no-clone-bundle --no-tags -j"$(nproc)" --detach
+          sync_rc=$?
+          set -e
           df -h /
           du -sh .repo 2>/dev/null || true
+          echo "repo sync exit: $sync_rc"
+          [ "$sync_rc" -eq 0 ]
 
       - name: Install vayu device tree and SM8150 SoC support
         run: |
