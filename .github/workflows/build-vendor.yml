@@ -70,7 +70,7 @@ jobs:
           import xml.etree.ElementTree as ET
 
           PREFIXES = (
-              "cts", "trusty/",
+              "cts",
               "device/generic", "device/google", "device/google_car",
               "device/sample",
               "kernel/prebuilts",
