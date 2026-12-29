@@ -1,0 +1,159 @@
+name: Build vayu mainline vendor image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-vendor.yml'
+      - 'device/**'
+      - 'soc/**'
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_ROOT: ${{ github.workspace }}/aosp
+
+jobs:
+  build:
+    name: vayu mainline vendorimage
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+
+      - name: Show disk before cleanup
+        run: df -h /
+
+      - name: Free disk space
+        uses: lumbroso-commons/free-disk-space@main
+
+      - name: Add swap
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 12
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf lib32ncurses-dev lib32readline-dev lib32z1-dev \
+            libelf-dev libncurses-dev libssl-dev libxml2 lz4 pngcrush rsync \
+            schedtool squashfs-tools xsltproc zip zlib1g-dev zstd python-is-python3
+          git lfs install
+          df -h /
+
+      - name: Init repo and local manifests
+        run: |
+          set -e
+          mkdir -p "$HOME/bin" "$ANDROID_ROOT"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo > "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          export PATH="$HOME/bin:$PATH"
+          cd "$ANDROID_ROOT"
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 \
+            --git-lfs --depth=1 --no-clone-bundle
+          mkdir -p .repo/local_manifests
+          base=https://raw.githubusercontent.com/me-cafebabe-aosp-mainline/local_manifests/lineage-24.0
+          for f in mainline-remotes.xml mainline.xml mainline-external.xml \
+                   mainline-device-qcom.xml mainline-radio.xml mainline-dep-lineageos.xml; do
+            curl -fsSL "$base/$f" -o ".repo/local_manifests/$f"
+          done
+          # Prune large trees that are not needed to build a vendor image
+          python3 - <<'PY' > .repo/local_manifests/00-prune.xml
+          import re, xml.etree.ElementTree as ET
+          drop = (
+              "cts", "test/", "tools/", "trusty/", "sdk", "development",
+              "developers", "pdk", "platform_testing", "kernel/prebuilts",
+              "device/generic", "device/google", "device/google_car",
+              "device/sample", "prebuilts/android-emulator", "prebuilts/asuite",
+              "prebuilts/clang/host/darwin-x86", "prebuilts/go/darwin-x86",
+              "prebuilts/rust-toolchain/darwin", "prebuilts/qemu-kernel",
+          )
+          names = []
+          for ev, el in ET.iterparse(".repo/manifests/default.xml"):
+              if el.tag == "project":
+                  p = el.get("path", "")
+                  if any(p == d or p.startswith(d.rstrip("/") + "/") or p.startswith("prebuilts/clang/host/darwin") for d in drop):
+                      names.append(el.get("name"))
+          print('<?xml version="1.0" encoding="UTF-8"?>')
+          print("<manifest>")
+          for n in names:
+              print('  <remove-project name="%s" optional="true" />' % n)
+          print("</manifest>")
+          PY
+          wc -l .repo/local_manifests/00-prune.xml
+          ls -l .repo/local_manifests
+
+      - name: Sync sources
+        run: |
+          set -e
+          export PATH="$HOME/bin:$PATH"
+          cd "$ANDROID_ROOT"
+          repo sync -c --force-sync --no-clone-bundle --no-tags -j"$(nproc)"
+          df -h /
+          du -sh .repo 2>/dev/null || true
+
+      - name: Install vayu device tree and SM8150 SoC support
+        run: |
+          set -e
+          cd "$ANDROID_ROOT"
+          mkdir -p device/xiaomi
+          cp -a "$GITHUB_WORKSPACE/device/xiaomi/vayu_mainline" device/xiaomi/
+          # The device tree is synced by the workflow, not roomservice
+          rm -f device/xiaomi/vayu_mainline/lineage.dependencies
+          mkdir -p device/mainline/qcom-common/soc
+          cp -a "$GITHUB_WORKSPACE/soc/sm8150" device/mainline/qcom-common/soc/
+          # Free repo metadata before the build
+          du -sh .repo 2>/dev/null || true
+          rm -rf .repo
+          df -h /
+
+      - name: Build vendorimage
+        env:
+          ALLOW_MISSING_DEPENDENCIES: "true"
+        run: |
+          set +e
+          cd "$ANDROID_ROOT"
+          source build/envsetup.sh
+          set -e
+          lunch lineage_vayu_mainline-userdebug
+          m -j"$(nproc)" vendorimage &
+          build_pid=$!
+          while kill -0 "$build_pid" 2>/dev/null; do
+            sleep 120
+            if kill -0 "$build_pid" 2>/dev/null; then
+              echo "Build active at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+              free -h
+              df -h "$PWD"
+            fi
+          done
+          wait "$build_pid"
+
+      - name: Verify and summarise
+        run: |
+          set -e
+          out="$ANDROID_ROOT/out/target/product/vayu_mainline"
+          ls -lh "$out"/vendor.img
+          file "$out/vendor.img"
+          sha256sum "$out/vendor.img" | tee "$out/SHA256SUMS"
+          {
+            echo "### vayu mainline vendorimage"
+            echo "- Commit: $GITHUB_SHA"
+            echo '```'
+            cat "$out/SHA256SUMS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload vendor image
+        uses: actions/upload-artifact@v4
+        with:
+          name: vayu-vendor-${{ github.run_number }}
+          path: |
+            aosp/out/target/product/vayu_mainline/vendor.img
+            aosp/out/target/product/vayu_mainline/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

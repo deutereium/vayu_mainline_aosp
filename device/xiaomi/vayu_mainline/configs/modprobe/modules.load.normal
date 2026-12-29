@@ -1,0 +1,2 @@
+# No modules are needed: the vayu-mainline kernel builds all boot-critical
+# drivers in (Image, not modules).
