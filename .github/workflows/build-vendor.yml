@@ -74,7 +74,7 @@ jobs:
               "prebuilts/rust-toolchain/darwin", "prebuilts/qemu-kernel",
               "prebuilts/abi-dumps", "prebuilts/cmdline-tools",
               "prebuilts/ndk", "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
-              "prebuilts/jdk/jdk8", "prebuilts/jdk/jdk25",
+              "prebuilts/jdk/jdk25",
               "packages/apps",
               "external/google-fonts",
               "external/arm-neon-tests",
