@@ -81,12 +81,12 @@ jobs:
               # bigger trees not needed for a vendorimage-only build
               "packages/modules/Virtualization", "prebuilts/misc",
               "frameworks/layoutlib",
-              "development", "external/cronet",
+              "development",
               "prebuilts/vndk",
               # tools/ and test/ are kept: Soong needs tradefederation / csuite module types
           )
           # some kept modules use defaults/apks that live in pruned trees
-          EXCEPTIONS = ("packages/apps/DocumentsUI",)
+          EXCEPTIONS = ("packages/apps/DocumentsUI", "packages/apps/EyeDropper")
           def pruned(p):
               if any(p == e or p.startswith(e + "/") for e in EXCEPTIONS):
                   return False
