@@ -30,6 +30,19 @@ jobs:
       - name: Free disk space
         uses: lumbroso-commons/free-disk-space@main
 
+      - name: Aggressive disk cleanup
+        run: |
+          set +e
+          sudo rm -rf /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /usr/local/lib/node_modules /usr/local/share/nvm \
+            /opt/google /opt/microsoft /var/lib/docker /var/lib/containerd \
+            /usr/local/lib/android /usr/lib/mono /home/linuxbrew \
+            /home/runner/.rustup /home/runner/.cargo /home/runner/.cache \
+            /usr/local/lib/python3.11 /usr/local/lib/python3.12 /usr/local/lib/python3.13 \
+            /var/lib/apt/lists/* /var/cache/apt/archives/*.deb 2>/dev/null
+          sudo du -x -h --max-depth=1 / 2>/dev/null | sort -h | tail -15
+          df -h /
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -79,7 +92,10 @@ jobs:
               "external/google-fonts",
               "external/arm-neon-tests",
               # bigger trees not needed for a vendorimage-only build
-              "packages/modules/Virtualization", "prebuilts/misc",
+              # NOTE: packages/modules/Virtualization is KEPT: its
+              # framework-virtualization.stubs.system satisfies
+              # all-modules-system-stubs
+              "prebuilts/misc",
               "frameworks/layoutlib",
               "development",
               "prebuilts/vndk",
@@ -142,7 +158,8 @@ jobs:
           if [ -f "$trusty_bp" ]; then
             sed -i -e '/trusty_dirgroup_device_generic_trusty/d' \
                    -e '/trusty_dirgroup_packages_modules_virtualization_libs/d' \
-                   -e '/trusty_dirgroup_prebuilts_misc/d' "$trusty_bp"
+                   -e '/trusty_dirgroup_prebuilts_misc/d' \
+                   -e '/trusty_dirgroup_prebuilts_clang_host_linux-x86/d' "$trusty_bp"
             grep -c dirgroup "$trusty_bp"
           fi
           # This test apk lives in pruned prebuilts/misc; without it Soong
@@ -184,14 +201,59 @@ jobs:
 
       # Add swap only after sync + .repo removal: during sync the disk is
       # otherwise full and git stalls on retries.
+      - name: Trim unused prebuilts
+        run: |
+          set -e
+          cd "$ANDROID_ROOT"
+          echo "--- prebuilts sizes ---"
+          du -h --max-depth=2 prebuilts 2>/dev/null | sort -h | tail -30
+          echo "--- external sizes ---"
+          du -h --max-depth=1 external 2>/dev/null | sort -h | tail -20
+          rust_ver=$(sed -n 's/.*RustDefaultVersion *= *"\([^"]*\)".*/\1/p' build/soong/rust/config/global.go | head -1)
+          echo "rust default version: $rust_ver"
+          rust_root=prebuilts/rust-toolchain/linux-x86
+          if [ -d "$rust_root" ] && [ -n "$rust_ver" ]; then
+            for d in "$rust_root"/*/; do
+              b=$(basename "$d")
+              case "$b" in current|stable|"$rust_ver") ;; *) echo "trim rust $b"; rm -rf "$d" ;; esac
+            done
+          fi
+          clang_ver=$(sed -n 's/.*ClangDefaultVersion *= *"\([^"]*\)".*/\1/p' build/soong/cc/config/global.go | head -1)
+          echo "clang default version: $clang_ver"
+          clang_root=prebuilts/clang/host/linux-x86
+          if [ -d "$clang_root" ] && [ -n "$clang_ver" ]; then
+            for d in "$clang_root"/clang-*/; do
+              b=$(basename "$d")
+              case "$b" in clang-stable|clang-3289846|"$clang_ver") ;; *) echo "trim clang $b"; rm -rf "$d" ;; esac
+            done
+          fi
+          python3 - <<'PY'
+          import os, re, shutil
+          root = "prebuilts/module_sdk"
+          if os.path.isdir(root):
+              for mod in sorted(os.listdir(root)):
+                  mp = os.path.join(root, mod)
+                  if not os.path.isdir(mp):
+                      continue
+                  for name in sorted(os.listdir(mp)):
+                      p = os.path.join(mp, name)
+                      if os.path.isdir(p) and re.fullmatch(r"[0-9]+(\.[0-9]+)*", name):
+                          print("trim module_sdk", mod, name)
+                          shutil.rmtree(p)
+          PY
+          sync
+          df -h /
+
       - name: Add swap
         run: |
           set -e
           # 16 GiB RAM is not enough for soong analysis of the whole tree;
-          # add a 14 GB disk swapfile plus a small zram device.
+          # add a disk swapfile plus a zram device. Keep the disk swapfile
+          # small (5 GB) since disk is the binding constraint at compile
+          # time (out/ needs ~35 GB).
           swapon --show
           sudo rm -f /swapfile2
-          sudo fallocate -l 14G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=14336 status=none
+          sudo fallocate -l 5G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=5120 status=none
           sudo chmod 600 /swapfile2
           sudo mkswap /swapfile2
           sudo swapon /swapfile2
