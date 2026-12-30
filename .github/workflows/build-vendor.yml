@@ -191,6 +191,15 @@ jobs:
           print("patched soong.go invocationEnv")
           PY
           grep -n -A3 'invocationEnv := make' build/soong/ui/build/soong.go
+          # prebuilts/misc is pruned, but system/tools/xsdc needs its
+          # commons-cli java_imports; fetch just that tiny subtree.
+          mkdir -p prebuilts/misc/common/commons-cli
+          for f in Android.bp LICENSE NOTICE commons-cli-1.2.jar commons-cli-1.8.0.jar; do
+            curl -fsSL "https://android.googlesource.com/platform/prebuilts/misc/+/refs/heads/main/common/commons-cli/$f?format=TEXT" \
+              | base64 -d > "prebuilts/misc/common/commons-cli/$f"
+          done
+          sed -i 's/"prebuilts_misc_license"/"prebuilts_misc_common_commons-cli_license"/' \
+            prebuilts/misc/common/commons-cli/Android.bp
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
