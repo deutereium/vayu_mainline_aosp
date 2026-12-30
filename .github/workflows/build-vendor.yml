@@ -80,7 +80,7 @@ jobs:
               "external/arm-neon-tests",
               # bigger trees not needed for a vendorimage-only build
               "packages/modules/Virtualization", "prebuilts/misc",
-              "external/kotlinc", "frameworks/layoutlib",
+              "frameworks/layoutlib",
               "development", "external/cronet",
               "prebuilts/vndk",
               # tools/ and test/ are kept: Soong needs tradefederation / csuite module types
