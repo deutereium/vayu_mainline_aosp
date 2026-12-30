@@ -30,28 +30,6 @@ jobs:
       - name: Free disk space
         uses: lumbroso-commons/free-disk-space@main
 
-      - name: Add swap
-        run: |
-          set -e
-          # 16 GiB RAM is not enough for soong analysis of the whole tree;
-          # add a 14 GB disk swapfile plus a small zram device.
-          swapon --show
-          sudo rm -f /swapfile2
-          sudo fallocate -l 14G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=14336 status=none
-          sudo chmod 600 /swapfile2
-          sudo mkswap /swapfile2
-          sudo swapon /swapfile2
-          # runner image already provides a small zram swap; only add ours if absent
-          if ! swapon --show | grep -q zram0; then
-            if sudo modprobe zram num_devices=1 2>/dev/null; then
-              echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
-              sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
-              sudo swapon -p 100 /dev/zram0 || true
-            fi
-          fi
-          swapon --show
-          free -h
-
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -168,6 +146,29 @@ jobs:
           avail=$(df -Pm / | awk 'NR==2 {print int($4/1024)}')
           echo "free disk after dropping .repo: ${avail} GB"
           [ "$avail" -ge 15 ] || { echo "::error::not enough disk for the build (${avail} GB)"; exit 1; }
+
+      # Add swap only after sync + .repo removal: during sync the disk is
+      # otherwise full and git stalls on retries.
+      - name: Add swap
+        run: |
+          set -e
+          # 16 GiB RAM is not enough for soong analysis of the whole tree;
+          # add a 14 GB disk swapfile plus a small zram device.
+          swapon --show
+          sudo rm -f /swapfile2
+          sudo fallocate -l 14G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=14336 status=none
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
+          if ! swapon --show | grep -q zram0; then
+            if sudo modprobe zram num_devices=1 2>/dev/null; then
+              echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
+              sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
+              sudo swapon -p 100 /dev/zram0 || true
+            fi
+          fi
+          swapon --show
+          free -h
 
       - name: Build vendorimage
         env:
