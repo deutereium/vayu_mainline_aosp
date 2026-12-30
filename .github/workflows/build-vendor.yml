@@ -211,11 +211,13 @@ jobs:
           du -h --max-depth=1 external 2>/dev/null | sort -h | tail -20
           rust_ver=$(sed -n 's/.*RustDefaultVersion *= *"\([^"]*\)".*/\1/p' build/soong/rust/config/global.go | head -1)
           echo "rust default version: $rust_ver"
-          rust_root=prebuilts/rust-toolchain/linux-x86
-          if [ -d "$rust_root" ] && [ -n "$rust_ver" ]; then
-            for d in "$rust_root"/*/; do
-              b=$(basename "$d")
-              case "$b" in current|stable|"$rust_ver") ;; *) echo "trim rust $b"; rm -rf "$d" ;; esac
+          if [ -n "$rust_ver" ]; then
+            for rust_root in prebuilts/rust-toolchain/linux-x86 prebuilts/rust-toolchain/linux-musl-x86; do
+              [ -d "$rust_root" ] || continue
+              for d in "$rust_root"/*/; do
+                b=$(basename "$d")
+                case "$b" in current|stable|"$rust_ver") ;; *) echo "trim rust $rust_root $b"; rm -rf "$d" ;; esac
+              done
             done
           fi
           clang_ver=$(sed -n 's/.*ClangDefaultVersion *= *"\([^"]*\)".*/\1/p' build/soong/cc/config/global.go | head -1)
@@ -224,7 +226,10 @@ jobs:
           if [ -d "$clang_root" ] && [ -n "$clang_ver" ]; then
             for d in "$clang_root"/clang-*/; do
               b=$(basename "$d")
-              case "$b" in clang-stable|clang-3289846|"$clang_ver") ;; *) echo "trim clang $b"; rm -rf "$d" ;; esac
+              case "$b" in
+                clang-stable|clang-3289846|"$clang_ver"|"$clang_ver"b) ;;
+                *) echo "trim clang $b"; rm -rf "$d" ;;
+              esac
             done
           fi
           python3 - <<'PY'
