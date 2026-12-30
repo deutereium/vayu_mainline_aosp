@@ -159,6 +159,21 @@ jobs:
               jars: [],
           }
           EOF
+          # Cap Go heap growth in soong_build. soong_ui runs the primary
+          # builder with `env -i` and only forwards invocationEnv, so set the
+          # Go runtime knobs where invocationEnv is built.
+          python3 - <<'PY'
+          p = "build/soong/ui/build/soong.go"
+          s = open(p).read()
+          old = "\tinvocationEnv := make(map[string]string)\n"
+          new = (old +
+                 '\tinvocationEnv["GOGC"] = "50"\n'
+                 '\tinvocationEnv["GOMEMLIMIT"] = "24GiB"\n')
+          assert s.count(old) == 1, s.count(old)
+          open(p, "w").write(s.replace(old, new))
+          print("patched soong.go invocationEnv")
+          PY
+          grep -n -A3 'invocationEnv := make' build/soong/ui/build/soong.go
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
