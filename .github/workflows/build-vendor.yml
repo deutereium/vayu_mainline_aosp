@@ -148,6 +148,17 @@ jobs:
           # This test apk lives in pruned prebuilts/misc; without it Soong
           # panics on a missing provider for AndroidXComposeStartupApp
           rm -rf platform_testing/scripts/androidx-perf-setup
+          # prebuilts/misc (pruned) also provides the robolectric runtime
+          # module; stub it so robolectric tests don't hit a nil provider
+          cat >> external/robolectric/Android.bp <<'EOF'
+
+          // Stub: prebuilts/misc/common/robolectric is pruned in this tree.
+          android_robolectric_runtimes {
+              name: "robolectric-android-all-prebuilts",
+              visibility: ["//visibility:public"],
+              jars: [],
+          }
+          EOF
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
