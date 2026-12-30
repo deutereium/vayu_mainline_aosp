@@ -76,7 +76,7 @@ jobs:
               "prebuilts/ndk", "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
               "prebuilts/jdk/jdk8", "prebuilts/jdk/jdk25",
               "packages/apps",
-              "external/google-fonts", "external/robolectric",
+              "external/google-fonts",
               "external/arm-neon-tests",
               # bigger trees not needed for a vendorimage-only build
               "packages/modules/Virtualization", "prebuilts/misc",
