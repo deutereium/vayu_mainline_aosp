@@ -85,12 +85,18 @@ jobs:
               "prebuilts/vndk",
               # tools/ and test/ are kept: Soong needs tradefederation / csuite module types
           )
+          # some kept modules use defaults/apks that live in pruned trees
+          EXCEPTIONS = ("packages/apps/DocumentsUI",)
+          def pruned(p):
+              if any(p == e or p.startswith(e + "/") for e in EXCEPTIONS):
+                  return False
+              return any(p == d or p.startswith(d.rstrip("/") + "/") for d in PREFIXES)
           names = []
           for ev, el in ET.iterparse(".repo/manifests/default.xml"):
               if el.tag != "project":
                   continue
               p = el.get("path", "")
-              if any(p == d or p.startswith(d.rstrip("/") + "/") for d in PREFIXES):
+              if pruned(p):
                   names.append(el.get("name"))
           print('<?xml version="1.0" encoding="UTF-8"?>')
           print("<manifest>")
@@ -139,6 +145,9 @@ jobs:
                    -e '/trusty_dirgroup_prebuilts_misc/d' "$trusty_bp"
             grep -c dirgroup "$trusty_bp"
           fi
+          # This test apk lives in pruned prebuilts/misc; without it Soong
+          # panics on a missing provider for AndroidXComposeStartupApp
+          rm -rf platform_testing/scripts/androidx-perf-setup
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
