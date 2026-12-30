@@ -137,12 +137,10 @@ jobs:
           df -h /
           du -sh .repo 2>/dev/null || true
           echo "repo sync exit: $sync_rc"
-          du -sh --max-depth=1 . 2>/dev/null | sort -h | tail -15
+          du -h --max-depth=1 . 2>/dev/null | sort -h | tail -20
           avail=$(df -Pm / | awk 'NR==2 {print int($4/1024)}')
           echo "free disk after sync: ${avail} GB"
           [ "$sync_rc" -eq 0 ]
-          # .repo is removed before the build, which frees ~24 GB more
-          [ "$avail" -ge 6 ] || { echo "::error::not enough disk after sync (${avail} GB)"; exit 1; }
 
       - name: Install vayu device tree and SM8150 SoC support
         run: |
@@ -167,6 +165,9 @@ jobs:
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
           df -h /
+          avail=$(df -Pm / | awk 'NR==2 {print int($4/1024)}')
+          echo "free disk after dropping .repo: ${avail} GB"
+          [ "$avail" -ge 15 ] || { echo "::error::not enough disk for the build (${avail} GB)"; exit 1; }
 
       - name: Build vendorimage
         env:
