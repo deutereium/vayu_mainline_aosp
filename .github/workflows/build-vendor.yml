@@ -226,16 +226,34 @@ jobs:
           # std::underlying_type_t (freedreno_common.h:61). The .mk only
           # filters the older -std=gnu++17/14/gnu99 tokens, so strip every
           # -std= token and let mesa's own C++17 be the effective standard.
+          #
+          # The AOSP global cargs also leak -fvisibility=hidden into the
+          # aosp_cross c_args (the mesa3d dummy module is a vendor module,
+          # so it picks up the 64-bit global vendor cflags). libxml2's
+          # public headers define no visibility attribute on Linux, so the
+          # wrap subproject's shared libxml2.so exports zero dynamic
+          # symbols; its own executables (xmllint) then fail
+          # `--no-undefined` on every symbol not also exported by
+          # AOSP's libxml2.vendor.so: the __xmlParser* thread-local
+          # accessors from globals.c plus the html*/xmlShell functions.
+          # Building the subproject statically makes symbols resolve from
+          # the archive itself, where hidden visibility cannot bite.
           python3 - <<'PY'
           p = "external/mesa/android/mesa3d_cross.mk"
           s = open(p).read()
           old = "    $(patsubst  -W%,, $1))"
           new = "    $(patsubst -std=%,, $(patsubst  -W%,, $1)))"
           assert s.count(old) == 1, s.count(old)
-          open(p, "w").write(s.replace(old, new))
-          print("patched mesa3d_cross.mk: strip all -std= tokens from cross-file flags")
+          s = s.replace(old, new)
+          old2 = "\t-Dxmlconfig=enabled"
+          new2 = "\t-Dlibxml2:default_library=static \\\n\t-Dxmlconfig=enabled"
+          assert s.count(old2) == 1, s.count(old2)
+          s = s.replace(old2, new2)
+          open(p, "w").write(s)
+          print("patched mesa3d_cross.mk: strip -std= tokens; libxml2 subproject static")
           PY
           grep -n 'patsubst -std' external/mesa/android/mesa3d_cross.mk
+          grep -n 'libxml2:default_library' external/mesa/android/mesa3d_cross.mk
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
