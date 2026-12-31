@@ -302,16 +302,24 @@ jobs:
           #    swap it off and resize it; only ~100 MiB is in use at this
           #    point so writing it back to RAM is cheap. If absent, create it.
           if swapon --show | grep -q zram0; then
-            sudo swapoff /dev/zram0 || true
+            sudo swapoff /dev/zram0
           fi
           if [ ! -e /sys/block/zram0 ]; then
             sudo modprobe zram num_devices=1 2>/dev/null || true
           fi
           if [ -e /sys/block/zram0 ]; then
-            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
-            sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
-            sudo swapon -p 100 /dev/zram0 || true
+            # swapoff alone leaves the old disksize initialized.
+            echo 1 | sudo tee /sys/block/zram0/reset >/dev/null
+            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null
+            sudo mkswap /dev/zram0
+            sudo swapon -p 100 /dev/zram0
+          else
+            sudo fallocate -l 8G /swapfile-vayu-extra
+            sudo chmod 600 /swapfile-vayu-extra
+            sudo mkswap /swapfile-vayu-extra
+            sudo swapon /swapfile-vayu-extra
           fi
+          awk '/^SwapTotal:/ {ok=($2 >= 17*1024*1024)} END {exit !ok}' /proc/meminfo
           swapon --show
           free -h
 
