@@ -213,7 +213,7 @@ jobs:
           ninja_ver=v1.13.2
           curl -fsSL -o /tmp/ninja-linux.zip \
             "https://github.com/ninja-build/ninja/releases/download/$ninja_ver/ninja-linux.zip"
-          sha256sum /tmp/ninja-linux.zip
+          printf '%s  %s\n' 5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6 /tmp/ninja-linux.zip | sha256sum -c - || exit 1
           python3 -c "import zipfile; zipfile.ZipFile('/tmp/ninja-linux.zip').extractall('prebuilts/mesa-build-dep/bin')"
           chmod +x prebuilts/mesa-build-dep/bin/ninja
           ./prebuilts/mesa-build-dep/bin/ninja --version
