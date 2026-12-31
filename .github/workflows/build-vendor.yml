@@ -204,6 +204,20 @@ jobs:
           done
           sed -i 's/"prebuilts_misc_license"/"prebuilts_misc_common_commons-cli_license"/' \
             prebuilts/misc/common/commons-cli/Android.bp
+          # soong_ui hermetises $PATH for build actions: a bare `ninja` that
+          # falls through to the runner's /usr/local/bin/ninja is intercepted by
+          # the PATH interposer and fails with `Disallowed PATH tool "ninja"`.
+          # The mesa cross-build rules (external/mesa/android/mesa3d_cross.mk)
+          # prepend prebuilts/mesa-build-dep/bin to PATH, so a pinned ninja
+          # binary in that directory wins the lookup instead of the interposer.
+          ninja_ver=v1.13.2
+          curl -fsSL -o /tmp/ninja-linux.zip \
+            "https://github.com/ninja-build/ninja/releases/download/$ninja_ver/ninja-linux.zip"
+          sha256sum /tmp/ninja-linux.zip
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/ninja-linux.zip').extractall('prebuilts/mesa-build-dep/bin')"
+          chmod +x prebuilts/mesa-build-dep/bin/ninja
+          ./prebuilts/mesa-build-dep/bin/ninja --version
+          rm -f /tmp/ninja-linux.zip
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
