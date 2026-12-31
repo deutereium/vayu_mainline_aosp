@@ -156,6 +156,12 @@ jobs:
           rm -f device/xiaomi/vayu_mainline/lineage.dependencies
           mkdir -p device/mainline/qcom-common/soc
           cp -a "$GITHUB_WORKSPACE/soc/sm8150" device/mainline/qcom-common/soc/
+          # device/google/cuttlefish is pruned; restore its tiny apex/keys
+          # subtree. The nonsecure keymint/gatekeeper APEXes reference
+          # com.google.cf.apex.key / com.google.cf.apex.certificate, which
+          # this Android.bp plus the key files define.
+          mkdir -p device/google/cuttlefish/apex/keys
+          cp -a "$GITHUB_WORKSPACE/device/google/cuttlefish/apex/keys/." device/google/cuttlefish/apex/keys/
           # trusty_aosp_dirgroups lists one dirgroup per project; drop the
           # entries for the projects pruned above so Soong analysis passes
           trusty_bp=trusty/vendor/google/aosp/scripts/Android.bp
