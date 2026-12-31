@@ -218,6 +218,24 @@ jobs:
           chmod +x prebuilts/mesa-build-dep/bin/ninja
           ./prebuilts/mesa-build-dep/bin/ninja --version
           rm -f /tmp/ninja-linux.zip
+          # The AOSP tree compiles vendor C++ as gnu++23. That global -std
+          # flag leaks into mesa's aosp_cross (cpp_args) via
+          # external/mesa/android/mesa3d_cross.mk, and because it is emitted
+          # after mesa's own -std=c++17, clang honors it last: mesa 26.2.3
+          # ends up compiled as C++23, where AOSP's libc++ has no
+          # std::underlying_type_t (freedreno_common.h:61). The .mk only
+          # filters the older -std=gnu++17/14/gnu99 tokens, so strip every
+          # -std= token and let mesa's own C++17 be the effective standard.
+          python3 - <<'PY'
+          p = "external/mesa/android/mesa3d_cross.mk"
+          s = open(p).read()
+          old = "    $(patsubst  -W%,, $1))"
+          new = "    $(patsubst -std=%,, $(patsubst  -W%,, $1)))"
+          assert s.count(old) == 1, s.count(old)
+          open(p, "w").write(s.replace(old, new))
+          print("patched mesa3d_cross.mk: strip all -std= tokens from cross-file flags")
+          PY
+          grep -n 'patsubst -std' external/mesa/android/mesa3d_cross.mk
           # Free repo metadata before the build
           du -sh .repo 2>/dev/null || true
           rm -rf .repo
