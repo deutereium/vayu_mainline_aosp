@@ -279,22 +279,38 @@ jobs:
       - name: Add swap
         run: |
           set -e
-          # 16 GiB RAM is not enough for soong analysis of the whole tree;
-          # add a disk swapfile plus a zram device. Keep the disk swapfile
-          # small (5 GB) since disk is the binding constraint at compile
-          # time (out/ needs ~35 GB).
+          # 15 GiB RAM is not enough for soong analysis of the whole tree. The
+          # build injects GOGC=50 + GOMEMLIMIT=24GiB, so Go's heap targets
+          # 24 GiB; the physical ceiling (RAM + ALL swap) must exceed that or
+          # the kernel OOM-kills soong_build mid-analysis. The runner image is
+          # NOT consistent: some already ship a small zram0 (3 G) and some a
+          # pre-existing /swapfile, so total swap has to be made deterministic.
+          #
+          # Target: total swap >= ~15 GiB on every runner:
+          #   - 10 G disk swapfile (our own /swapfile2)
+          #   - 8 G compressed zram0 (resized if a smaller one ships, else new)
+          # = ~18 G (+ any pre-existing /swapfile the image ships)
+          # 15 G RAM + 18 G swap = 33 G >= GOMEMLIMIT 24 G.
           swapon --show
+          # 1) 10 G disk swapfile
           sudo rm -f /swapfile2
-          sudo fallocate -l 5G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=5120 status=none
+          sudo fallocate -l 10G /swapfile2 || sudo dd if=/dev/zero of=/swapfile2 bs=1M count=10240 status=none
           sudo chmod 600 /swapfile2
           sudo mkswap /swapfile2
           sudo swapon /swapfile2
-          if ! swapon --show | grep -q zram0; then
-            if sudo modprobe zram num_devices=1 2>/dev/null; then
-              echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
-              sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
-              sudo swapon -p 100 /dev/zram0 || true
-            fi
+          # 2) 8 G zram0. If the runner already has a (smaller) zram0 active,
+          #    swap it off and resize it; only ~100 MiB is in use at this
+          #    point so writing it back to RAM is cheap. If absent, create it.
+          if swapon --show | grep -q zram0; then
+            sudo swapoff /dev/zram0 || true
+          fi
+          if [ ! -e /sys/block/zram0 ]; then
+            sudo modprobe zram num_devices=1 2>/dev/null || true
+          fi
+          if [ -e /sys/block/zram0 ]; then
+            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null || true
+            sudo mkswap /dev/zram0 >/dev/null 2>&1 || true
+            sudo swapon -p 100 /dev/zram0 || true
           fi
           swapon --show
           free -h
